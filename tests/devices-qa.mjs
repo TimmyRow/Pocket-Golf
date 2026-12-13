@@ -39,6 +39,12 @@ for(const [name,engine,width,height,touch] of cases){
     await page.locator('#primary').click();
     const read=()=>page.evaluate(()=>testTools.get_bankshot_room.execute({}));
     const geometry=async()=>{
+      // Wait for the ResizeObserver/renderer frame, not a fixed emulator delay.
+      await page.waitForFunction(()=>{
+        const board=document.querySelector('#board').getBoundingClientRect();
+        const canvas=document.querySelector('canvas').getBoundingClientRect();
+        return Math.abs(board.width-canvas.width)<2&&Math.abs(board.height-canvas.height)<2;
+      },null,{timeout:2000});
       const result=await page.evaluate(()=>{
         const board=document.querySelector('#board').getBoundingClientRect();
         const canvas=document.querySelector('canvas').getBoundingClientRect();

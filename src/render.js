@@ -48,6 +48,23 @@ export function drawTerrain(g,level){
       g.lineStyle(1,t.edge,.09);g.lineBetween(x+3,y,x+4,y-3);
     }
   }
+  for(const b of level.sand??[]){
+    g.fillStyle(0x56754a);g.fillCircle(b.x,b.y,b.r+3);
+    g.fillStyle(0xc6a16a);g.fillCircle(b.x,b.y,b.r);
+    g.fillStyle(0xf4d99d);g.fillCircle(b.x,b.y+1,b.r-2);
+    g.lineStyle(1.5,0xffefc2,.8);g.beginPath();
+    g.arc(b.x,b.y+1,b.r-4,.15,Math.PI-.15);g.strokePath();
+    for(let row=-2;row<=2;row++){
+      const y=row*b.r/3,half=Math.sqrt(Math.max(0,(b.r-7)**2-y*y));
+      g.lineStyle(1,0xb58d58,.4);
+      g.lineBetween(b.x-half,b.y+y,b.x+half,b.y+y);
+    }
+    for(let i=0;i<18;i++){
+      const angle=i*2.4,radius=Math.sqrt((i+.5)/18)*(b.r-5);
+      g.fillStyle(i%2?0xb58d58:0xfff3ca,.65);
+      g.fillCircle(b.x+Math.cos(angle)*radius,b.y+Math.sin(angle)*radius,1);
+    }
+  }
   for(const w of level.walls){
     g.fillStyle(t.edge,.2);g.fillRect(w.x+3,w.y+5,w.w,w.h+6);
     g.fillStyle(t.railSide);g.fillRect(w.x,w.y,w.w,w.h+7);

@@ -1,6 +1,6 @@
 # Pocket Putt
 
-A miniature golf game with 36 original shaped fairways, bank shots, bumpers, and water.
+A miniature golf game with 36 original shaped fairways, bank shots, bunkers, bumpers, and water.
 Three 12-hole courses have distinct palettes: Garden Club, Blue Lagoon, and
 Afterglow Links. The original 18 holes keep their layouts and saved-score IDs.
 The course picker groups holes into tabs with par and personal-best scores.
@@ -10,6 +10,9 @@ Pull backward from the ball and release to putt. Drag distance controls power; t
 moves opposite the drag. Tiny drags cancel without counting a stroke. The cup is always
 open, but a fast ball can roll over it. Water returns the ball to its last lie; the
 stroke still counts, with no additional penalty.
+Sand slows the ball without resetting it; a stronger next putt can escape.
+Thirteen selected holes add bunkers, with extra water and bumpers on four late holes.
+The opening four holes remain unchanged. Existing personal records are retained.
 
 Play solo for a personal best or choose 2 players for local pass-and-play.
 Player 1 finishes each hole, then Player 2 plays the same hole from the tee.
@@ -28,6 +31,8 @@ resets both players' results for that hole. In-progress strokes are not saved.
 - `npm test`
 - `npm run test:browser` with the dev server running
 - `npm run test:devices` for the 14-configuration browser/device matrix
+- `npm run test:phones` for phone tap targets, safe areas, short viewports, and course framing
+- `npm run test:hazards` for real mouse/touch putts into and out of sand, plus restart checks
 - `npm run build` for the static production build in `dist`
 
 Install test browsers with `npx playwright install chromium webkit firefox`.
@@ -59,3 +64,24 @@ Poki Inspector and physical iOS testing are still needed before release.
 See `QA.md` for coverage. This project is not an approved Poki submission.
 
 Reference: https://developers.poki.com/guide/sdk-html5
+
+## CrazyGames Basic Launch
+
+`npm run build:crazygames` produces `crazygames-dist`, separately from web and Poki.
+This build has no platform SDK, ads, external runtime requests, or automation hooks.
+Even a `?poki` query cannot enable Poki integration in this bundle.
+`npm run test:crazygames` serves and tests the actual compiled files, including
+the required portal viewports, touch cancellation, saves, and local two-player mode.
+On Windows the test also exercises installed Microsoft Edge.
+`npm run media:crazygames` captures the original renderer for three cover sizes
+and two silent, normal-speed gameplay previews; the dev server must be running.
+See [CRAZYGAMES-SUBMISSION.md](CRAZYGAMES-SUBMISSION.md) for submission text,
+files, Basic Launch limitations, and remaining human checks.
+
+Returning solo players continue at the first unfinished hole. Improved records
+receive a new-best callout. The first hole shows a nonverbal drag cue until the
+first stroke; reduced-motion players do not see the animation.
+
+Phones use compact portrait bars and a full-height course with sidebar controls
+in landscape. Main phone controls have 44px tap targets. Dynamic viewport height
+and safe-area padding keep the game inside browser chrome, notches, and home indicators.

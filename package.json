@@ -7,10 +7,15 @@
     "dev": "vite --host 127.0.0.1 --port 5188 --strictPort",
     "build": "vite build",
     "build:poki": "vite build --mode poki --outDir poki-dist",
+    "build:crazygames": "vite build --mode crazygames --outDir crazygames-dist",
+    "test:crazygames": "node tests/crazygames-build-qa.mjs",
+    "media:crazygames": "node scripts/capture-crazygames.mjs",
     "test:poki": "node tests/poki-build-qa.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node tests/browser-qa.mjs",
-    "test:devices": "node tests/devices-qa.mjs"
+    "test:devices": "node tests/devices-qa.mjs",
+    "test:phones": "node tests/phone-layout-qa.mjs",
+    "test:hazards": "node tests/hazards-qa.mjs"
   },
   "dependencies": {
     "lucide": "1.62.0",

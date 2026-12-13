@@ -34,6 +34,8 @@ jobs:
           done
           npm run test:browser
           npm run test:devices
+          npm run test:phones
+          npm run test:hazards
       - name: Build and test Poki distribution
         run: |
           npm run build:poki
@@ -42,6 +44,15 @@ jobs:
         with:
           name: Pocket-Golf-Poki
           path: poki-dist/
+          retention-days: 30
+      - name: Build and test CrazyGames Basic Launch distribution
+        run: |
+          npm run build:crazygames
+          npm run test:crazygames
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pocket-Putt-CrazyGames
+          path: crazygames-dist/
           retention-days: 30
       - uses: actions/upload-artifact@v4
         if: always()

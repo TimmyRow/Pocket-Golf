@@ -8,7 +8,8 @@ export function step(s,l,dt=1/120){const events=[];if(!s.moving||s.won)return ev
  for(const w of l.walls){const cx=Math.max(w.x,Math.min(w.x+w.w,s.x)),cy=Math.max(w.y,Math.min(w.y+w.h,s.y));const dx=s.x-cx,dy=s.y-cy,n=Math.hypot(dx,dy);if(n<R){if(n>0){s.x+=dx/n*(R-n);s.y+=dy/n*(R-n);if(reflect(s,dx/n,dy/n))events.push('bounce');}else{const edges=[s.x-w.x,w.x+w.w-s.x,s.y-w.y,w.y+w.h-s.y],m=Math.min(...edges),i=edges.indexOf(m);const nx=i===0?-1:i===1?1:0,ny=i===2?-1:i===3?1:0;s.x+=nx*(m+R);s.y+=ny*(m+R);reflect(s,nx,ny);events.push('bounce');}}}
  for(const h of l.hazards)if(Math.hypot(s.x-h.x,s.y-h.y)<h.r-3){s.x=s.origin[0];s.y=s.origin[1];s.vx=s.vy=0;s.moving=false;s.fallen=true;events.push('fall');return events;}
  if(Math.hypot(s.vx,s.vy)<180&&Math.hypot(s.x-l.goal[0],s.y-l.goal[1])<17){s.x=l.goal[0];s.y=l.goal[1];s.vx=s.vy=0;s.moving=false;s.won=true;events.push('win');return events;}
- const drag=Math.exp(-1.55*dt);s.vx*=drag;s.vy*=drag;if(Math.hypot(s.vx,s.vy)<13){s.vx=s.vy=0;s.moving=false;events.push('rest');}return events;
+ const inSand=(l.sand??[]).some(b=>Math.hypot(s.x-b.x,s.y-b.y)<b.r);
+ const drag=Math.exp(-(inSand?4.8:1.55)*dt);s.vx*=drag;s.vy*=drag;if(Math.hypot(s.vx,s.vy)<13){s.vx=s.vy=0;s.moving=false;events.push('rest');}return events;
 }
 export function predict(s,l,dx,dy){const clone={...s,origin:[...s.origin]};shoot(clone,dx,dy);const points=[];for(let i=0;i<180&&clone.moving;i++){step(clone,l);if(i%5===0)points.push([clone.x,clone.y]);}return points;}
 export function pullVector(start, end) { return { dx:start.x-end.x, dy:start.y-end.y }; }

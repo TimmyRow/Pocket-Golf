@@ -95,3 +95,28 @@ export const levels = [
   course('Victory lap',6,[
     '.####.','.##.#.','.##H#.','.#..#.','.####.','.##...','.T#...'],[[3,4,16]])
 ].map((level,index)=>({...level,themeIndex:Math.floor(index/12)}));
+
+// Small, avoidable hazards introduce shot planning before the mixed late courses.
+const challenges = {
+  5: {sand:[[1.5,3.5,26]]},
+  7: {sand:[[3.7,3.8,24]]},
+  11: {sand:[[1.5,1.1,24]]},
+  14: {sand:[[2.5,4,28]]},
+  15: {sand:[[3.3,1,26]]},
+  19: {sand:[[2.5,2.7,24]]},
+  21: {sand:[[2.5,4,23]]},
+  24: {sand:[[3.5,4.5,24]]},
+  26: {sand:[[3.5,4.4,27]],hazards:[[3.6,1.2,20]]},
+  29: {sand:[[2.5,3,28]],bumpers:[[3.5,1,18]]},
+  32: {sand:[[1.5,3,24]],hazards:[[3.7,4.7,19]]},
+  35: {sand:[[2.5,3.7,25]],bumpers:[[3.7,4.8,18]]},
+  36: {sand:[[1.5,1,25],[1.5,4.2,23]]}
+};
+for (const [hole,features] of Object.entries(challenges)) {
+  const level=levels[Number(hole)-1];
+  for (const [kind,items] of Object.entries(features)) {
+    level[kind]=[...(level[kind]??[]),...items.map(([x,y,r])=>({
+      x:ORIGIN[0]+(x+.5)*CELL,y:ORIGIN[1]+(y+.5)*CELL,r
+    }))];
+  }
+}

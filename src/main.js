@@ -4,11 +4,11 @@ import {levels} from './levels.js';
 import {createState,shoot,step,pullVector} from './physics.js';
 import {drawCourse,drawTerrain,drawWater,courseView} from './render.js';
 import {themes,applyTheme} from './themes.js';
-import {createElement,FlagTriangleRight,Volume2,VolumeX,Pause,Play,RotateCcw,Trophy,ArrowRight,Grid2X2,UserRound,UsersRound,ChevronLeft} from 'lucide';
+import {createElement,FlagTriangleRight,Volume2,VolumeX,Pause,Play,RotateCcw,Trophy,ArrowRight,Grid2X2,UserRound,UsersRound,ChevronLeft,Hand} from 'lucide';
 import {initPlatform,loadingFinished,gameplay,commercial} from './platform.js';
 
 const $=id=>document.getElementById(id);
-const icons={FlagTriangleRight,Volume2,VolumeX,Pause,Play,RotateCcw,Trophy,ArrowRight,Grid2X2,UserRound,UsersRound,ChevronLeft};
+const icons={FlagTriangleRight,Volume2,VolumeX,Pause,Play,RotateCcw,Trophy,ArrowRight,Grid2X2,UserRound,UsersRound,ChevronLeft,Hand};
 const icon=name=>createElement(icons[name],{'aria-hidden':'true',width:20,height:20,'stroke-width':2}).outerHTML;
 const setIcon=(id,name)=>{$(id).innerHTML=icon(name);};
 const SAVE_KEY='pocket-putt-golf-v1';
@@ -21,13 +21,14 @@ try {
 let index=0,state=createState(levels[0]),mode='title',aim=null,particles=[],accumulator=0;
 let audio=null,sound=false,ad=false,ready=false,hasPlayed=false,interrupted=false;
 let playerCount=1,player=0,firstScore=null,matchScores={};
+let newBest=false,previousBest=null;
 let view={x:0,y:0,scale:1,width:600,height:650};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function tone(f=440,d=.08) {
   if(!sound||ad)return;
   try {
-    audio??=new AudioContext(); audio.resume();
+    audio??=new AudioContext(); audio.resume().catch(()=>{});
     const o=audio.createOscillator(),g=audio.createGain();
     o.frequency.setValueAtTime(f,audio.currentTime);
     o.frequency.exponentialRampToValueAtTime(f*.65,audio.currentTime+d);
@@ -62,7 +63,8 @@ function hud() {
   $('hint').textContent=aim?'Power '+power+'%':state.moving?'Rolling…':state.won?'In the cup':state.fallen?'Back at your last lie':'Your putt';
 }
 function show(html,nextMode) {
-  audio?.suspend().catch(()=>{});mode=nextMode;aim=null;gameplay(false);
+  if(nextMode!=='win'&&nextMode!=='handoff')audio?.suspend().catch(()=>{});
+  mode=nextMode;aim=null;gameplay(false);
   $('overlay').innerHTML='<div class="card">'+html+'</div>';
   $('overlay').classList.remove('hidden');
   hud();
@@ -87,6 +89,7 @@ async function loadRoom(n) {
   if(!Number.isInteger(n)||n<0||n>=levels.length)return;
   await enterGame(()=>{
     index=n;state=createState(levels[n]);player=0;firstScore=null;
+    newBest=false;previousBest=null;
     aim=null;particles=[];accumulator=0;delete matchScores[n];
   });
 }
@@ -101,7 +104,10 @@ function title(){
   show('<span class="menu-emblem">'+icon('FlagTriangleRight')+'</span><span class="eyebrow">A LITTLE GOLF GETAWAY</span><h2>Pocket Putt</h2><div class="player-options" role="group" aria-label="Number of players"><button id="solo" aria-pressed="'+(playerCount===1)+'">'+icon('UserRound')+'Solo</button><button id="duo" aria-pressed="'+(playerCount===2)+'">'+icon('UsersRound')+'2 players</button></div><p class="mode-label">'+(playerCount===2?'Pass & play · Same device':levels.length+' holes · 3 courses')+'</p><button id="primary" class="primary">Tee off '+icon('ArrowRight')+'</button><button id="course-menu" class="text-button">'+icon('Grid2X2')+'Explore courses</button>','title');
   const select=n=>{playerCount=n;title();};
   $('solo').onclick=()=>select(1);$('duo').onclick=()=>select(2);
-  $('primary').onclick=()=>{matchScores={};loadRoom(0);};
+  const unfinished=levels.findIndex((_,i)=>!saved[i]);
+  const next=playerCount===1&&unfinished>0?unfinished:0;
+  if(next>0)$('primary').innerHTML='Continue: hole '+(next+1)+' '+icon('ArrowRight');
+  $('primary').onclick=()=>{matchScores={};loadRoom(next);};
   $('course-menu').onclick=roomMenu;
   document.querySelectorAll('button').forEach(b=>b.disabled=!ready);
 }
@@ -127,6 +133,8 @@ function scoreName(){
 }
 function finish(){
   if(playerCount===1){
+    previousBest=saved[index]??null;
+    newBest=previousBest!==null&&state.shots<previousBest;
     if(!saved[index]||state.shots<saved[index])saved[index]=state.shots;
     try{localStorage.setItem(SAVE_KEY,JSON.stringify(saved));}catch{}
   } else if(player===0) firstScore=state.shots;
@@ -142,7 +150,8 @@ function resultScreen(){
   const last=index===levels.length-1;
   const outcome=playerCount===1?scoreName():firstScore===state.shots?'A tie!':firstScore<state.shots?'Player 1 wins!':'Player 2 wins!';
   const summary=playerCount===1?state.shots+' strokes · Par '+levels[index].par+' · Best '+saved[index]:'Player 1: '+firstScore+' · Player 2: '+state.shots;
-  show('<span class="menu-emblem victory">'+icon('Trophy')+'</span><span class="eyebrow">HOLE '+(index+1)+' COMPLETE</span><h2>'+outcome+'</h2><p class="result-summary">'+summary+'</p><button id="next" class="primary">'+(last?'Scorecard':'Next hole')+icon('ArrowRight')+'</button><button id="again" class="text-button">'+icon('RotateCcw')+'Replay hole</button>','win');
+  const record=newBest?'<p class="record-result">'+icon('Trophy')+' New best! '+(previousBest-state.shots)+' fewer '+(previousBest-state.shots===1?'stroke':'strokes')+'</p>':'';
+  show('<span class="menu-emblem victory">'+icon('Trophy')+'</span><span class="eyebrow">HOLE '+(index+1)+' COMPLETE</span><h2>'+outcome+'</h2>'+record+'<p class="result-summary">'+summary+'</p><button id="next" class="primary">'+(last?'Scorecard':'Next hole')+icon('ArrowRight')+'</button><button id="again" class="text-button">'+icon('RotateCcw')+'Replay hole</button>','win');
   $('next').onclick=()=>last?roomMenu():loadRoom(index+1);
   $('again').onclick=()=>loadRoom(index);
 }
@@ -230,6 +239,13 @@ class Course extends Phaser.Scene {
     for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
     particles=particles.filter(p=>p.life>0);
     view=courseView(levels[index],this.scale.width,this.scale.height);
+    const cue=$('gesture');
+    cue.hidden=reduced||mode!=='play'||index!==0||state.shots>0||!!saved[0]||!!aim||ad;
+    if(!cue.hidden){
+      cue.style.left=(view.x+state.x*view.scale-12)+'px';
+      cue.style.top=(view.y+state.y*view.scale-4)+'px';
+      cue.style.setProperty('--pull-distance',Math.min(48,60*view.scale)+'px');
+    }
     this.g.setPosition(view.x,view.y).setScale(view.scale);
     this.terrain.setPosition(view.x,view.y).setScale(view.scale);
     if(this.drawnLevel!==index){drawTerrain(this.terrain,levels[index]);this.drawnLevel=index;this.trail=[];this.waterTime=-1000;}
@@ -243,14 +259,15 @@ class Course extends Phaser.Scene {
 }
 setIcon('sound','VolumeX');setIcon('pause','Pause');setIcon('retry','RotateCcw');
 $('brand-mark').innerHTML=icon('FlagTriangleRight');
+$('gesture').innerHTML=icon('Hand');
 title();
 initPlatform().then(()=>new Phaser.Game({
   type:Phaser.AUTO,parent:'canvas',width:600,height:650,backgroundColor:'#93c8dc',banner:false,
   scale:{mode:Phaser.Scale.RESIZE},
   scene:Course,render:{antialias:true},audio:{noAudio:true}
 }));
-// Web automation is excluded entirely from the Poki distribution.
-if(import.meta.env.VITE_POKI!=='true'){
+// Automation controls must never ship in a portal submission.
+if(import.meta.env.VITE_POKI!=='true'&&import.meta.env.MODE!=='crazygames'){
 const context=document.modelContext;
 if(context?.registerTool)try{
   context.registerTool({name:'get_bankshot_room',description:'Read golf hole, strokes, player, and ball state.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true},

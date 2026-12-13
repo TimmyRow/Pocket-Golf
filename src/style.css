@@ -1,6 +1,7 @@
 :root{font-family:"Segoe UI",system-ui,sans-serif;font-synthesis:none;--water:#b8dfd6;--ink:#234b41;--muted:#547b6d;--panel:#f7fbf4;--accent:#d95142;--line:#92beb0;--soft:#e5eee0;color:var(--ink);background:var(--water)}
 *{box-sizing:border-box;letter-spacing:0}
-body{margin:0;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+html{height:100%;overscroll-behavior:none}
+body{margin:0;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 button:disabled{opacity:.5;cursor:wait}
@@ -24,6 +25,9 @@ header{display:flex;justify-content:space-between;align-items:center;padding:12p
 #board{position:relative;min-height:0;overflow:hidden}#canvas{position:absolute;inset:0}canvas{display:block;touch-action:none}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:14px;background:#173e3826;backdrop-filter:blur(1px);overflow:auto}
 .overlay.hidden{display:none}
+#gesture{position:absolute;pointer-events:none;color:#234b41;animation:pull-cue 2.8s ease-in-out infinite}
+#gesture svg{width:28px;height:28px;fill:#fff;filter:drop-shadow(0 2px 2px #173e3850)}
+@keyframes pull-cue{0%,15%{opacity:0;transform:translateY(0)}25%{opacity:1;transform:translateY(0)}70%{opacity:1;transform:translateY(var(--pull-distance))}85%,100%{opacity:0;transform:translateY(var(--pull-distance))}}
 .card{background:var(--panel);color:var(--ink);width:min(100%,380px);border:1px solid var(--line);border-radius:8px;padding:26px;box-shadow:0 18px 40px #173e3830;text-align:center;max-height:100%;overflow:auto;overscroll-behavior:contain;animation:arrive .18s ease-out}
 @keyframes arrive{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 .menu-emblem{display:block;color:var(--accent);height:40px;margin:0 auto 8px}
@@ -31,6 +35,8 @@ header{display:flex;justify-content:space-between;align-items:center;padding:12p
 .eyebrow{display:block;font-size:9px;font-weight:800;color:var(--muted)}
 .card h2{font-family:"Trebuchet MS","Segoe UI",sans-serif;font-size:31px;line-height:1.1;margin:10px 0 20px;overflow-wrap:anywhere}
 .card p{font-size:13px;color:var(--muted);line-height:1.5}
+.card .record-result{color:var(--ink);font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px}
+.record-result svg{color:#9b6b0d;flex:none;width:18px;height:18px}
 .primary{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:46px;background:var(--accent);color:#fff;font-weight:800;border-radius:6px;margin-top:12px;box-shadow:0 3px 0 #782c2820}
 .primary:hover{filter:brightness(1.06)}
 .secondary{min-height:42px;padding:8px 12px;background:var(--soft);border-radius:6px;margin:12px 4px 0;font-size:13px;font-weight:700}
@@ -58,14 +64,15 @@ footer{display:flex;align-items:center;gap:16px;padding:8px 28px;background:var(
 #turn{font-weight:800}#hint{color:var(--muted)}#progress{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 meter{grid-column:1/-1;width:100%;max-width:220px;height:7px;appearance:none}
 meter::-webkit-meter-bar{border:0;background:var(--soft);border-radius:3px}meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:3px}meter::-moz-meter-bar{background:var(--accent)}
-@media(max-width:480px){
-  #app{grid-template-rows:60px 68px minmax(0,1fr) 60px}
-  header,.hud,footer{padding-left:14px;padding-right:14px}
-  .hud{gap:15px}.room-button strong{font-size:14px}.stat{min-width:28px}.stat strong{font-size:23px}.hud small{font-size:8px}
-  .brand{font-size:21px;gap:7px}#brand-mark{width:25px}#brand-mark svg{width:26px;height:26px}#themeName{font-size:8px}
-  .tools{gap:6px}.tools button{width:38px;height:40px}.card{padding:20px}.card h2{font-size:28px}
+@media(max-width:600px){
+  #app{grid-template-rows:52px 60px minmax(0,1fr) 52px}
+  header,.hud,footer{padding:4px 12px}
+  .hud{gap:12px}.room-button strong{font-size:14px}.stat{min-width:28px}.stat strong{font-size:23px}.hud small{font-size:9px}
+  .brand{font-size:21px;gap:7px}#brand-mark{width:25px}#brand-mark svg{width:26px;height:26px}#themeName{display:none}
+  .tools{gap:6px}.tools button{width:44px;height:44px}.card{padding:20px}.card h2{font-size:28px}
   .course-tabs button{font-size:11px}.course-swatch{width:8px;height:8px}
-  footer{gap:10px}#progress{font-size:10px}
+  footer{gap:10px}.status{column-gap:8px}#progress{font-size:10px}
+  .primary,.secondary,.text-button,.player-options button,.course-tabs button{min-height:44px}
 }
 @media(max-height:680px){
   .menu-emblem{display:none}.card{padding:16px}.card h2{margin:8px 0 14px;font-size:26px}
@@ -83,6 +90,19 @@ meter::-webkit-meter-bar{border:0;background:var(--soft);border-radius:3px}meter
   .status{flex-basis:100%;font-size:10px}footer button{width:32px;height:32px;margin-left:auto}#progress{font-size:9px}
   .card{width:min(100%,380px);padding:14px 18px}.card h2{font-size:24px;margin:6px 0 12px}.card p{font-size:11px}
   .primary{min-height:38px;margin-top:8px}.secondary{min-height:34px;margin-top:8px}.text-button{min-height:32px;margin-top:4px}
+}
+@media(orientation:landscape) and (max-width:950px) and (max-height:500px){
+  #app{grid-template-columns:156px minmax(0,1fr);grid-template-rows:52px minmax(0,1fr) 96px}
+  header{grid-column:1;grid-row:1;padding:4px 10px;justify-content:center;border-right:1px solid var(--line)}
+  header .brand{display:none}.tools{gap:8px}.tools button{width:44px;height:44px}
+  .hud{padding:8px 10px;gap:6px;align-content:start;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .room-button strong{font-size:14px}.hud small{font-size:9px}
+  .hud .stat strong{font-size:22px}.best-stat{grid-column:auto;display:block}
+  #board{grid-column:2;grid-row:1/-1}
+  footer{padding:4px 8px;gap:4px}.status{column-gap:6px}
+  footer button{width:44px;height:44px}#progress{font-size:9px}
+  .overlay{padding:8px}.card{padding:12px}
+  .primary,.secondary,.text-button,.player-options button,.course-tabs button{min-height:44px}
 }
 html.poki #app{padding-left:54px}
 @media(min-width:1211px){html.poki #app{padding-left:98px}}

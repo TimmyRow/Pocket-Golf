@@ -1,6 +1,7 @@
 node_modules/
 dist/
 poki-dist/
+crazygames-dist/
 *.zip
 *.tgz
 
