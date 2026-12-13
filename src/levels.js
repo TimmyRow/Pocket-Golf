@@ -120,3 +120,18 @@ for (const [hole,features] of Object.entries(challenges)) {
     }))];
   }
 }
+
+// Slide along the long axis. Each run leaves a permanent bypass on one side.
+for(const [hole,x,y,vertical,period] of [
+  [8,2.8,1.25,true,4.2],
+  [17,2.5,4.25,true,3.8],
+  [21,2.25,1,false,3.5],
+  [28,1.25,2.4,false,3.2],
+  [31,3.25,2.5,false,3],
+  [34,2.5,5.15,true,2.8]
+]){
+  levels[hole-1].slider={
+    x:ORIGIN[0]+(x+.5)*CELL,y:ORIGIN[1]+(y+.5)*CELL,
+    w:vertical?12:40,h:vertical?40:12,dx:vertical?0:17,dy:vertical?17:0,period
+  };
+}

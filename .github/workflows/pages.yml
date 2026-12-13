@@ -54,6 +54,10 @@ jobs:
           name: Pocket-Putt-CrazyGames
           path: crazygames-dist/
           retention-days: 30
+      - name: Verify isolated rewarded SDK build with simulated ads
+        run: |
+          npm run build:rewarded
+          npm run test:rewarded
       - uses: actions/upload-artifact@v4
         if: always()
         with:

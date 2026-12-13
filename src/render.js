@@ -1,11 +1,13 @@
-import {predict, pullVector} from './physics.js';
+import {predict, pullVector, sliderAt} from './physics.js';
 import {themes} from './themes.js';
 
 export function courseView(level,width,height) {
   const left=Math.min(...level.tiles.map(t=>t.x))-16,top=Math.min(...level.tiles.map(t=>t.y))-24;
   const right=Math.max(...level.tiles.map(t=>t.x+t.w))+16,bottom=Math.max(...level.tiles.map(t=>t.y+t.h))+32;
-  const scale=Math.min((width-40)/(right-left),(height-40)/(bottom-top));
-  return {width,height,scale,x:(width-(right-left)*scale)/2-left*scale,y:(height-(bottom-top)*scale)/2-top*scale};
+  const features=[level.hazards.length,level.sand?.length,level.slider,level.bumpers.length].filter(Boolean).length;
+  const notice=features?features*18-6:0;
+  const scale=Math.min((width-40)/(right-left),(height-40-notice)/(bottom-top));
+  return {width,height,scale,x:(width-(right-left)*scale)/2-left*scale,y:(height+notice-(bottom-top)*scale)/2-top*scale};
 }
 
 export function drawWater(g,width,height,theme,time,reduced){
@@ -79,9 +81,9 @@ export function drawTerrain(g,level){
     g.fillStyle(0x267992);g.fillCircle(h.x,h.y,h.r);
     g.fillStyle(0x389db2);g.fillEllipse(h.x,h.y+3,h.r*1.65,h.r*1.4);
     g.lineStyle(2,0xb7ebdd,.8);g.strokeCircle(h.x,h.y,h.r);
-    g.lineStyle(1.5,0xd2f5ec,.55);
-    g.lineBetween(h.x-h.r*.5,h.y-5,h.x+h.r*.15,h.y-5);
-    g.lineBetween(h.x-h.r*.05,h.y+6,h.x+h.r*.5,h.y+6);
+    g.fillStyle(0xffffff,.98);
+    g.fillRoundedRect(h.x-2,h.y-10,4,12,2);
+    g.fillCircle(h.x,h.y+7,2.4);
   }
   for(const b of level.bumpers){
     g.fillStyle(t.edge,.3);g.fillCircle(b.x+3,b.y+7,b.r+2);
@@ -101,6 +103,20 @@ export function drawTerrain(g,level){
 
 export function drawCourse(g,level,state,aim,particles,time,reduced,player,trail=[]){
   const t=themes[level.themeIndex];g.clear();
+  if(level.slider){
+    const track=level.slider,{x,y,w,h}=sliderAt(track,state.time);
+    const ax=track.dx+w/2,ay=track.dy+h/2;
+    g.lineStyle(4,0x173e42,.44);
+    g.lineBetween(track.x-(track.dx?ax:0),track.y-(track.dy?ay:0),track.x+(track.dx?ax:0),track.y+(track.dy?ay:0));
+    g.fillStyle(0x173e42,.32);g.fillRoundedRect(x+2,y+4,w,h,3);
+    g.fillStyle(0x542c3b);g.fillRoundedRect(x-1,y-1,w+2,h+2,3);
+    g.fillStyle(0xd83952);g.fillRoundedRect(x,y,w,h,3);
+    g.lineStyle(4,0xfff5db);
+    for(let i=4;i<36;i+=9){
+      if(track.dx)g.lineBetween(x+i,y+10,x+i+5,y+2);
+      else g.lineBetween(x+2,y+i,x+10,y+i+5);
+    }
+  }
   const [gx,gy]=level.goal,flutter=reduced?0:Math.sin(time*.0025)*2;
   g.lineStyle(3,0x213e3b,.18);g.lineBetween(gx+2,gy+3,gx+20,gy+9);
   g.lineStyle(3,t.rail);g.lineBetween(gx,gy,gx,gy-43);
@@ -111,7 +127,17 @@ export function drawCourse(g,level,state,aim,particles,time,reduced,player,trail
   }
   if(aim){
     const {dx,dy}=pullVector(aim.start,aim.end),n=Math.hypot(dx,dy);
-    predict(state,level,dx,dy).slice(0,22).forEach(([x,y],i)=>{
+    predict(state,level,dx,dy).slice(0,22).forEach(([x,y,hazard],i)=>{
+      if(hazard==='water'){
+        g.fillStyle(0xad3026);g.fillCircle(x,y,10);
+        g.lineStyle(2.5,0xffffff);g.lineBetween(x-4,y-4,x+4,y+4);g.lineBetween(x+4,y-4,x-4,y+4);
+        return;
+      }
+      if(hazard==='sand'){
+        g.fillStyle(0x744315);g.fillCircle(x,y,9);
+        g.fillStyle(0xffefc0);g.fillRect(x-4,y-4,8,8);
+        return;
+      }
       g.fillStyle(0x14382d,.18);g.fillCircle(x+1,y+2,3);
       g.fillStyle(0xffffff,.95-i*.03);g.fillCircle(x,y,i<3?3:2);
     });

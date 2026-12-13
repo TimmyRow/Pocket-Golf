@@ -39,8 +39,8 @@ your best scores, solo or with a friend on the same device.
 
 Pocket Putt is a miniature golf game with 36 shaped holes across Garden Club,
 Blue Lagoon, and Afterglow Links. Pull back from the ball, line up your shot,
-and release. Judge your power, use bank shots, and find a route past bumpers
-and water to reach the cup in fewer strokes. Sand bunkers slow your ball, while
+and release. Time your putt past moving walls, bank off rails, and dodge bumpers
+and water to reach the cup in fewer strokes. Sand bunkers stop your ball, while
 later holes combine obstacles for more demanding routes. The first four holes
 keep things approachable before the extra challenges begin.
 
@@ -84,7 +84,8 @@ by the game; Phaser and Lucide notices are included.
 
 **Privacy/save behavior:** No game account, analytics, backend, or personal-data
 collection in this build. Completed solo scores are stored in localStorage for
-this browser profile and site. They do not sync between devices, profiles, or
+this browser profile and site, along with which obstacle tips have been shown.
+They do not sync between devices, profiles, or
 the GitHub and CrazyGames origins. Clearing site data/private browsing can erase
 scores. In-progress putts and two-player session totals are not saved.
 

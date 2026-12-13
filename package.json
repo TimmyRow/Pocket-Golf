@@ -8,6 +8,8 @@
     "build": "vite build",
     "build:poki": "vite build --mode poki --outDir poki-dist",
     "build:crazygames": "vite build --mode crazygames --outDir crazygames-dist",
+    "build:rewarded": "vite build --mode crazygames-rewarded --outDir crazygames-rewarded-dist",
+    "test:rewarded": "node tests/rewarded-qa.mjs",
     "test:crazygames": "node tests/crazygames-build-qa.mjs",
     "media:crazygames": "node scripts/capture-crazygames.mjs",
     "test:poki": "node tests/poki-build-qa.mjs",

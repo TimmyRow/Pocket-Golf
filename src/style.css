@@ -25,6 +25,11 @@ header{display:flex;justify-content:space-between;align-items:center;padding:12p
 #board{position:relative;min-height:0;overflow:hidden}#canvas{position:absolute;inset:0}canvas{display:block;touch-action:none}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:14px;background:#173e3826;backdrop-filter:blur(1px);overflow:auto}
 .overlay.hidden{display:none}
+#hazard:not([hidden]){position:absolute;top:4px;left:50%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;background:#fffaf0;color:#633b0c;font-size:13px;font-weight:700;line-height:18px;padding:3px 10px;border-radius:6px;box-shadow:0 1px 3px #173e3826}
+#hazard span{display:flex;align-items:center;gap:5px}
+#hazard [data-kind=hazards],#hazard [data-kind=slider]{color:#952e21}
+#hazard svg{width:15px;height:15px}
+@media(max-width:380px),(max-height:500px){#hazard:not([hidden]){font-size:11px;line-height:16px;padding:2px 6px}}
 #gesture{position:absolute;pointer-events:none;color:#234b41;animation:pull-cue 2.8s ease-in-out infinite}
 #gesture svg{width:28px;height:28px;fill:#fff;filter:drop-shadow(0 2px 2px #173e3850)}
 @keyframes pull-cue{0%,15%{opacity:0;transform:translateY(0)}25%{opacity:1;transform:translateY(0)}70%{opacity:1;transform:translateY(var(--pull-distance))}85%,100%{opacity:0;transform:translateY(var(--pull-distance))}}

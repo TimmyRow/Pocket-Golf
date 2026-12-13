@@ -63,15 +63,15 @@ async function setup(engine,width,height,options={}){
   await page.goto(origin+(options.frame?'/frame.html':'/nested/?poki'));
   return {browser,context,page};
 }
-async function ball(page){
+async function ball(page,level=levels[0]){
   await page.waitForFunction(()=>{
     const c=document.querySelector('canvas'),b=c.parentElement.getBoundingClientRect(),r=c.getBoundingClientRect();
     return Math.abs(r.width-b.width)<2&&Math.abs(r.height-b.height)<2&&Math.abs(c.width-b.width)<2&&Math.abs(c.height-b.height)<2;
   },null,{timeout:2000});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const b=await page.locator('canvas').boundingBox();
-  const v=courseView(levels[0],Math.floor(b.width),Math.floor(b.height));
-  return {x:b.x+v.x+264*v.scale,y:b.y+v.y+469*v.scale,scale:v.scale};
+  const v=courseView(level,Math.floor(b.width),Math.floor(b.height));
+  return {x:b.x+v.x+level.start[0]*v.scale,y:b.y+v.y+level.start[1]*v.scale,scale:v.scale};
 }
 async function putt(page,touch=false){
   const {x,y,scale}=await ball(page),decay=Math.exp(-1.55/120),pull=(288*(1-decay)*120/decay+13)/4.4,ey=y+pull*scale;
@@ -91,6 +91,30 @@ async function fits(page){
   }),'Canvas must fit without page scrolling');
 }
 try{
+  await check('Basic Launch package: sand stops shots and water warns before resetting',async()=>{
+    const {browser,page}=await setup(chromium,320,568);
+    try{
+      await page.locator('#course-menu:enabled').click();
+      for(const [room,kind,warning,result] of [[14,'sand','Sand stops','In sand'],[10,'hazards','Avoid water','Water! Ball reset']]){
+        const l=levels[room-1],target=l[kind][0];
+        await page.locator('[data-course="'+l.themeIndex+'"]').click();
+        await page.locator('[data-room="'+(room-1)+'"]').click();
+        const notice=page.locator('#hazard');
+        await page.getByText(warning).waitFor();
+        const box=await notice.boundingBox();
+        assert.ok(box.x>=0&&box.x+box.width<=320);
+        const {x,y,scale}=await ball(page,l);
+        await page.mouse.move(x,y);await page.mouse.down();
+        await page.mouse.move(x-(target.x-l.start[0])*.6*scale,y-(target.y-l.start[1])*.6*scale,{steps:6});
+        await page.mouse.up();
+        await page.getByText(result,{exact:true}).waitFor();
+        assert.equal(await notice.isVisible(),false);
+        assert.equal(await page.locator('#shots').innerText(),'1');
+        await page.locator('#rooms').click();
+      }
+      assert.deepEqual(page.errors,[]);assert.deepEqual(page.external,[]);
+    }finally{await browser.close();}
+  });
   const sizes=[[907,510],[1216,684],[1077,606],[821,462],[1366,768],[1920,1080],[1536,864],[1280,720],[800,450],[1080,607]];
   for(const [w,h] of sizes)await check('CrazyGames required viewport '+w+'x'+h,async()=>{
     const {browser,page}=await setup(chromium,w,h,{touch:w===800});

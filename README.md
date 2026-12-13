@@ -10,7 +10,11 @@ Pull backward from the ball and release to putt. Drag distance controls power; t
 moves opposite the drag. Tiny drags cancel without counting a stroke. The cup is always
 open, but a fast ball can roll over it. Water returns the ball to its last lie; the
 stroke still counts, with no additional penalty.
-Sand slows the ball without resetting it; a stronger next putt can escape.
+Sand stops the ball on entry. The next stroke launches normally from the bunker.
+First encounters with water, sand, bumpers and moving walls show tips once per
+browser, even when holes are played out of order. Moving walls on 8, 17, 21,
+28, 31 and 34 share their collision path with the aiming preview. Each leaves
+a clear route, and walls stop short of a stationary ball.
 Thirteen selected holes add bunkers, with extra water and bumpers on four late holes.
 The opening four holes remain unchanged. Existing personal records are retained.
 
@@ -33,6 +37,7 @@ resets both players' results for that hole. In-progress strokes are not saved.
 - `npm run test:devices` for the 14-configuration browser/device matrix
 - `npm run test:phones` for phone tap targets, safe areas, short viewports, and course framing
 - `npm run test:hazards` for real mouse/touch putts into and out of sand, plus restart checks
+- `npm run build:rewarded` then `npm run test:rewarded` for the isolated SDK preview with simulated ad callbacks
 - `npm run build` for the static production build in `dist`
 
 Install test browsers with `npx playwright install chromium webkit firefox`.
@@ -81,6 +86,17 @@ files, Basic Launch limitations, and remaining human checks.
 Returning solo players continue at the first unfinished hole. Improved records
 receive a new-best callout. The first hole shows a nonverbal drag cue until the
 first stroke; reduced-motion players do not see the animation.
+
+## CrazyGames rewarded preview
+
+This separate build is for SDK testing after Basic Launch, not the initial upload.
+Package it with `powershell -NoProfile -File scripts/package-crazygames.ps1 -Rewarded`.
+Only an initialized CrazyGames environment with unblocked ads can offer a skip
+in Pause, after a settled solo stroke on an unfinished, non-final hole. The
+course picker remains free. Only adFinished advances Continue; no score is
+awarded. Skips are stored separately until the player completes the hole.
+No real ads run in the automated tests. Verify the SDK in CrazyGames' preview
+and review Full Launch requirements before using that build.
 
 Phones use compact portrait bars and a full-height course with sidebar controls
 in landscape. Main phone controls have 44px tap targets. Dynamic viewport height

@@ -1,4 +1,5 @@
 export const pokiEnabled = import.meta.env.VITE_POKI === 'true' || new URLSearchParams(location.search).has('poki');
+export const rewards=null;
 const SDK_URL = 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js';
 let sdk=null,active=false,loaded=false,breakPending=false,initialization;
 

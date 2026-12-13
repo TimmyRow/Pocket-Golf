@@ -3,7 +3,24 @@
 Game: Pocket Putt. Target: Basic Launch. Initial verification: 2026-11-27.
 Hazard, browser regression, compiled-build, and media verification updated 2026-12-13.
 
-## Results
+## Current hazard update
+
+Sand now stops the ball immediately on entry, with normal launch power on
+the next stroke. Pond warnings explain the reset and stroke cost. Aiming
+markers and impact effects distinguish sand from water.
+
+Moving walls are present on six holes. Each new obstacle is introduced only
+when first encountered. The separate rewarded preview passed six simulated
+SDK cases: success, failure, blocked, unavailable, two-player, and timeout.
+No live ad delivery or portal approval was tested.
+
+Passed: 17 physics/geometry checks including all 36 solutions, four hazard
+browser configurations, and two targeted compiled Basic Launch checks
+(package validation and both hazards at 320 x 568). Both web and Basic
+Launch builds succeeded. The remaining regression reports and promotional
+media below are from the previous build, not a complete rerun.
+
+## Previous build results
 
 | Suite | Passed |
 | --- | ---: |
@@ -17,7 +34,7 @@ Hazard, browser regression, compiled-build, and media verification updated 2026-
 | Cover/video format and decoded-frame verification | 5 |
 | Total | 97 |
 
-All listed checks passed locally. The GitHub Pages workflow runs the gameplay
+All listed checks passed locally for the previous build. The GitHub Pages workflow runs the gameplay
 and build tests before deploying the web version. Media checks run separately.
 
 The CrazyGames runtime ZIP is approximately 355 KB; see checksums.json for exact bytes. Relative assets, root index.html,

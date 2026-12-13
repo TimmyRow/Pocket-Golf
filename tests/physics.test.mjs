@@ -2,14 +2,14 @@ import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {levels} from '../src/levels.js';
-import {createState,shoot,step,predict,pullVector,R,BOUNDS} from '../src/physics.js';
+import {createState,shoot,step,predict,pullVector,sliderAt,R,BOUNDS} from '../src/physics.js';
 import {courseView} from '../src/render.js';
 test('36 unique holes preserve the original 18 saved-score identities',()=>{
   assert.equal(levels.length,36);
   assert.equal(new Set(levels.map(l=>l.name)).size,36);
   assert.equal(new Set(levels.map(({tiles,start,goal,bumpers,hazards})=>JSON.stringify({tiles,start,goal,bumpers,hazards}))).size,36);
-  // New bunkers do not change the original hole ordering or course geometry.
-  const originals=levels.slice(0,18).map(({themeIndex,sand,...level})=>level);
+  // Added obstacles leave the original fairways and record IDs intact.
+  const originals=levels.slice(0,18).map(({themeIndex,sand,slider,...level})=>level);
   assert.equal(createHash('sha256').update(JSON.stringify(originals)).digest('hex'),'a70be1a833485552b044e4883aaca5e50a9e47f2f162d5c09d69015e7ea04f06');
   assert.deepEqual([0,1,2].map(t=>levels.filter(l=>l.themeIndex===t).length),[12,12,12]);
 });
@@ -18,7 +18,39 @@ test('shots stop, cannot be repeated in motion, and never escape the table',()=>
 test('prediction does not mutate the game',()=>{const s=createState(levels[2]),before=JSON.stringify(s);assert.ok(predict(s,levels[2],100,-100).length);assert.equal(JSON.stringify(s),before);});
 test('cup is open from the first stroke and fast putts roll over it',()=>{const l=levels[0],s=createState(l);s.x=l.goal[0];s.y=l.goal[1]+30;shoot(s,0,-20);settle(s,l);assert.equal(s.won,true);const fast=createState(l);fast.x=l.goal[0];fast.y=l.goal[1]+20;shoot(fast,0,-190);step(fast,l);step(fast,l);assert.equal(fast.won,false);});
 test('water returns the ball to its previous lie without losing the stroke',()=>{const l=levels[9],s=createState(l);s.x=300;s.y=320;shoot(s,0,-40);settle(s,l);assert.equal(s.fallen,true);assert.equal(s.x,300);assert.equal(s.y,320);assert.equal(s.shots,1);});
-function clear(x,y,l){if(!l.tiles.some(t=>x>=t.x&&x<=t.x+t.w&&y>=t.y&&y<=t.y+t.h))return false;for(const w of l.walls){const cx=Math.max(w.x,Math.min(w.x+w.w,x)),cy=Math.max(w.y,Math.min(w.y+w.h,y));if(Math.hypot(x-cx,y-cy)<R+5)return false;}for(const b of [...l.bumpers,...l.hazards,...(l.sand??[])])if(Math.hypot(x-b.x,y-b.y)<b.r+R+6)return false;return true;}
+function clear(x,y,l){
+  if(!l.tiles.some(t=>x>=t.x&&x<=t.x+t.w&&y>=t.y&&y<=t.y+t.h))return false;
+  for(const w of l.walls){
+    const cx=Math.max(w.x,Math.min(w.x+w.w,x)),cy=Math.max(w.y,Math.min(w.y+w.h,y));
+    if(Math.hypot(x-cx,y-cy)<R+5)return false;
+  }
+  // Prove there is a route even without timing the shot.
+  const m=l.slider;
+  if(m&&Math.abs(x-m.x)<m.w/2+m.dx+R+3&&Math.abs(y-m.y)<m.h/2+m.dy+R+3)return false;
+  for(const b of [...l.bumpers,...l.hazards,...(l.sand??[])])if(Math.hypot(x-b.x,y-b.y)<b.r+R+6)return false;
+  return true;
+}
+test('moving walls travel, rebound, and cannot push or hit a resting ball',()=>{
+  const courses=levels.filter(l=>l.slider);
+  assert.equal(courses.length,6);
+  for(const l of courses){
+    const s=createState(l),m=l.slider,wall=sliderAt(m,0);
+    for(let i=0;i<90;i++)step(s,l);
+    assert.notDeepEqual(sliderAt(m,s.time),wall);
+    assert.deepEqual([s.x,s.y],l.start);
+    const probe=createState(l);
+    probe.x=m.x+(m.dx?32:0);probe.y=m.y+(m.dy?32:0);
+    for(let i=0;i<600;i++)step(probe,l);
+    const stopped=sliderAt(m,probe.time);
+    assert.ok(m.dx?probe.x>=stopped.x+m.w+R:probe.y>=stopped.y+m.h+R);
+    assert.equal(probe.shots,0);
+    const hit=createState(l);hit.x=m.x+(m.dy?24:0);hit.y=m.y+(m.dx?24:0);
+    shoot(hit,m.dy?-80:0,m.dx?-80:0);
+    const events=[];for(let i=0;i<4;i++)events.push(...step(hit,l));
+    assert.ok(events.includes('bounce'),l.name);
+    assert.ok((m.dy?hit.vx:hit.vy)>0);
+  }
+});
 function segment(a,b,l){const d=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let t=0;t<=d;t+=3){const f=d?t/d:0;if(!clear(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,l))return false;}return clear(...b,l);}
 function route(start,goal,l){const nodes=[start,goal];for(let y=60;y<=590;y+=20)for(let x=60;x<=540;x+=20)if(clear(x,y,l))nodes.push([x,y]);const distances=nodes.map(()=>Infinity),previous=nodes.map(()=>-1),open=new Set(nodes.map((_,i)=>i));distances[0]=0;while(open.size){let n=-1;for(const i of open)if(n<0||distances[i]<distances[n])n=i;if(n<0||!Number.isFinite(distances[n]))break;open.delete(n);if(n===1){const path=[];for(let p=1;p!==0;p=previous[p])path.unshift(nodes[p]);return path;}for(const j of open){const d=Math.hypot(nodes[j][0]-nodes[n][0],nodes[j][1]-nodes[n][1]);if(d>100&&j!==1&&n!==0)continue;if(distances[n]+d<distances[j]&&segment(nodes[n],nodes[j],l)){distances[j]=distances[n]+d;previous[j]=n;}}}throw new Error(l.name+': no route to '+goal);}
 test('all 36 golf holes can be completed with actual physics',()=>{for(const l of levels){const s=createState(l);for(const target of [l.goal]){const path=route([s.x,s.y],target,l);for(const point of path){const dx=point[0]-s.x,dy=point[1]-s.y,d=Math.hypot(dx,dy);if(d<5)continue;const drag=Math.exp(-1.55/120),speed=d*(1-drag)*120/drag+13;shoot(s,dx/d*speed/4.4,dy/d*speed/4.4);settle(s,l);assert.equal(s.fallen,false,l.name+' fell');}}assert.equal(s.won,true,l.name+' must be completable');}});
@@ -62,7 +94,7 @@ test('fixed-step rolling is identical at 30, 60, 120, 144 and 165 Hz',()=>{
   }
 });
 
-test('bunkers slow putts but allow the next shot to escape',()=>{
+test('bunkers stop putts but allow the next shot to escape',()=>{
   const base={start:[260,400],goal:[500,100],walls:[],bumpers:[],hazards:[]};
   const bunker={...base,sand:[{x:260,y:350,r:36}]};
   const grass=createState(base),sand=createState(bunker);
@@ -75,6 +107,37 @@ test('bunkers slow putts but allow the next shot to escape',()=>{
   assert.equal(sand.shots,2);
 });
 
+test('a full-power direct hit is caught once, but a shot from sand does not hit the lip again',()=>{
+  const l={start:[260,400],goal:[500,100],walls:[],bumpers:[],hazards:[],sand:[{x:260,y:350,r:23}]};
+  const s=createState(l);shoot(s,0,-190);
+  let hits=0;
+  for(let i=0;i<1500&&s.moving;i++){
+    const speed=Math.hypot(s.vx,s.vy);
+    const events=step(s,l);
+    if(events.includes('sand')){
+      hits++;
+      assert.ok(speed>700);
+      assert.deepEqual(events,['sand','rest']);
+      assert.deepEqual([s.moving,s.vx,s.vy],[false,0,0]);
+      assert.ok(s.y>=350+23-speed/120,'stops in the first tick inside sand');
+    }
+  }
+  assert.equal(hits,1);assert.equal(s.moving,false);
+  assert.ok(Math.abs(s.y-350)<23);assert.equal(s.shots,1);
+  shoot(s,0,-85);assert.ok(!step(s,l).includes('sand'));settle(s,l);
+  assert.ok(s.y<300);assert.equal(s.shots,2);
+});
+
+test('water prediction ends at the splash rather than jumping back to the tee',()=>{
+  const l=levels[9],s=createState(l),h=l.hazards[0];
+  const dx=(h.x-s.x)*.5,dy=(h.y-s.y)*.5;
+  const path=predict(s,l,dx,dy);
+  assert.equal(path.at(-1)[2],'water');assert.equal(s.shots,0);
+  shoot(s,dx,dy);settle(s,l);
+  assert.deepEqual(path.at(-1),[s.splash.x,s.splash.y,'water']);
+  assert.deepEqual([s.x,s.y],l.start);assert.equal(s.shots,1);
+});
+
 test('bunker prediction follows actual physics without altering the ball',()=>{
   const level=levels[4],bunker=level.sand[0],s=createState(level);
   s.x=bunker.x;s.y=bunker.y+45;
@@ -82,8 +145,11 @@ test('bunker prediction follows actual physics without altering the ball',()=>{
   assert.equal(JSON.stringify(s),before);
   const actual=structuredClone(s),expected=[];shoot(actual,0,-40);
   for(let i=0;i<180&&actual.moving;i++){
-    step(actual,level);if(i%5===0)expected.push([actual.x,actual.y]);
+    const events=step(actual,level);
+    if(events.includes('sand'))expected.push([actual.x,actual.y,'sand']);
+    else if(i%5===0)expected.push([actual.x,actual.y]);
   }
+  assert.deepEqual(points.at(-1),[actual.x,actual.y,'sand']);
   assert.deepEqual(points,expected);
 });
 
