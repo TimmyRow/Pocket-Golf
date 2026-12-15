@@ -1,5 +1,13 @@
 import {predict, pullVector, sliderAt} from './physics.js';
 import {themes} from './themes.js';
+import {levels} from './levels.js';
+
+export function aimGuideSteps(index){
+  const progress=index/(levels.length-1);
+  // The first sample sits behind the ball. Space the rest five steps apart.
+  const visibleDots=18+(3-18)*progress;
+  return 1+Math.round(5*visibleDots);
+}
 
 export function courseView(level,width,height) {
   const left=Math.min(...level.tiles.map(t=>t.x))-16,top=Math.min(...level.tiles.map(t=>t.y))-24;
@@ -101,7 +109,7 @@ export function drawTerrain(g,level){
   g.lineStyle(2,0x061e26,.5);g.beginPath();g.arc(gx,gy,12,Math.PI,Math.PI*2);g.strokePath();
 }
 
-export function drawCourse(g,level,state,aim,particles,time,reduced,player,trail=[]){
+export function drawCourse(g,level,index,state,aim,particles,time,reduced,player,trail=[]){
   const t=themes[level.themeIndex];g.clear();
   if(level.slider){
     const track=level.slider,{x,y,w,h}=sliderAt(track,state.time);
@@ -127,7 +135,7 @@ export function drawCourse(g,level,state,aim,particles,time,reduced,player,trail
   }
   if(aim){
     const {dx,dy}=pullVector(aim.start,aim.end),n=Math.hypot(dx,dy);
-    predict(state,level,dx,dy).slice(0,22).forEach(([x,y,hazard],i)=>{
+    predict(state,level,dx,dy,aimGuideSteps(index)).forEach(([x,y,hazard],i)=>{
       if(hazard==='water'){
         g.fillStyle(0xad3026);g.fillCircle(x,y,10);
         g.lineStyle(2.5,0xffffff);g.lineBetween(x-4,y-4,x+4,y+4);g.lineBetween(x+4,y-4,x-4,y+4);

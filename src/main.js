@@ -1,17 +1,27 @@
 import Phaser from 'phaser';
 import './style.css';
 import {levels} from './levels.js';
+import {dailyChallenge} from './daily.js';
 import {createState,shoot,step,pullVector,inSand} from './physics.js';
 import {drawCourse,drawTerrain,drawWater,courseView} from './render.js';
 import {themes,applyTheme} from './themes.js';
-import {createElement,FlagTriangleRight,Volume2,VolumeX,Pause,Play,RotateCcw,Trophy,ArrowRight,Grid2X2,UserRound,UsersRound,ChevronLeft,Hand,Waves,TriangleAlert,ArrowLeftRight,CircleDot} from 'lucide';
+import {createElement,CalendarDays,FlagTriangleRight,Volume2,VolumeX,Pause,Play,RotateCcw,Trophy,ArrowRight,Grid2X2,UserRound,UsersRound,ChevronLeft,Hand,Waves,TriangleAlert,ArrowLeftRight,CircleDot} from 'lucide';
 import {initPlatform,loadingFinished,gameplay,commercial,rewards} from './platform.js';
 
 const $=id=>document.getElementById(id);
-const icons={FlagTriangleRight,Volume2,VolumeX,Pause,Play,RotateCcw,Trophy,ArrowRight,Grid2X2,UserRound,UsersRound,ChevronLeft,Hand,Waves,TriangleAlert,ArrowLeftRight,CircleDot};
+const icons={CalendarDays,FlagTriangleRight,Volume2,VolumeX,Pause,Play,RotateCcw,Trophy,ArrowRight,Grid2X2,UserRound,UsersRound,ChevronLeft,Hand,Waves,TriangleAlert,ArrowLeftRight,CircleDot};
 const icon=name=>createElement(icons[name],{'aria-hidden':'true',width:20,height:20,'stroke-width':2}).outerHTML;
 const setIcon=(id,name)=>{$(id).innerHTML=icon(name);};
 const SAVE_KEY='pocket-putt-golf-v1';
+const DAILY_KEY='pocket-putt-daily-v1';
+let daily=null;
+const dailyScores={};
+try{
+  const scores=JSON.parse(localStorage.getItem(DAILY_KEY)||'{}');
+  for(const [day,score] of Object.entries(scores)){
+    if(Number.isInteger(Number(day))&&Number.isSafeInteger(score)&&score>0)dailyScores[day]=score;
+  }
+}catch{}
 const SKIP_KEY='pocket-putt-skips-v1';
 const skipped=new Set();
 if(rewards)try{
@@ -25,6 +35,8 @@ try {
     for(let i=0;i<levels.length;i++) if(Number.isSafeInteger(data[i])&&data[i]>0) saved[i]=data[i];
 } catch {}
 let index=0,state=createState(levels[0]),mode='title',aim=null,particles=[],accumulator=0;
+const currentLevel=()=>daily?.level??levels[index];
+const bestScore=()=>daily?dailyScores[daily.day]:saved[index];
 let audio=null,sound=false,ad=false,ready=false,hasPlayed=false,interrupted=false;
 let playerCount=1,player=0,firstScore=null,matchScores={};
 let newBest=false,previousBest=null,platformMuted=false,skipNotice=false;
@@ -84,20 +96,23 @@ function hazardNotice(level){
   notice.hidden=mode!=='play'||state.shots>0||!notice.childElementCount;
 }
 function hud() {
-  const l=levels[index];
+  const l=currentLevel();
   hazardNotice(l);
   const theme=themes[l.themeIndex];applyTheme(theme);
   $('themeName').textContent=theme.label;
+  $('holeLabel').hidden=!!daily;
+  $('dailyLabel').hidden=!daily;
   $('totalHoles').textContent=levels.length;
   $('roomNo').textContent=String(index+1).padStart(2,'0');
   $('roomName').textContent=l.name;
   $('shots').textContent=state.shots;
   $('par').textContent=l.par;
   $('bestLabel').textContent=playerCount===2?'PLAYER':'BEST';
-  $('best').textContent=playerCount===2?player+1:saved[index]??'—';
+  $('best').textContent=playerCount===2?player+1:bestScore()??'—';
   $('turn').textContent=playerCount===2?'Player '+(player+1):'Solo';
   const totals=Object.values(matchScores).reduce((s,v)=>[s[0]+v[0],s[1]+v[1]],[0,0]);
-  $('progress').textContent=playerCount===2?'P1 '+totals[0]+' · P2 '+totals[1]:Object.keys(saved).length+' / '+levels.length+' completed';
+  $('progress').textContent=daily?daily.label+(bestScore()?' · Done':''):
+    playerCount===2?'P1 '+totals[0]+' · P2 '+totals[1]:Object.keys(saved).length+' / '+levels.length+' completed';
   const power=aim?Math.min(100,Math.round(Math.hypot(aim.start.x-aim.end.x,aim.start.y-aim.end.y)/190*100)):0;
   $('power').value=power;
   $('hint').textContent=aim?'Power '+power+'%':state.moving?'Rolling…':state.won?'In the cup':inSand(state,l)?'In sand':state.fallen?'Water! Ball reset':skipNotice&&!state.shots?'Hole '+index+' skipped':'Your putt';
@@ -125,18 +140,20 @@ async function enterGame(reset) {
   if(document.hidden||interrupted){pauseScreen();return;}
   hide();
 }
-async function loadRoom(n,fromSkip=false) {
+async function loadRoom(n,{fromSkip=false,challenge=null}={}) {
   if(!Number.isInteger(n)||n<0||n>=levels.length)return;
   await enterGame(()=>{
-    index=n;state=createState(levels[n]);player=0;firstScore=null;
+    daily=challenge;
+    index=n;state=createState(currentLevel());player=0;firstScore=null;
     newBest=false;previousBest=null;skipNotice=fromSkip;
     aim=null;particles=[];accumulator=0;delete matchScores[n];
   });
 }
+function restartHole(){return loadRoom(index,{challenge:daily});}
 function resume(){return enterGame();}
 function pause(){if(ad){interrupted=true;return;}if(mode==='play')pauseScreen();}
 function canSkip(){
-  return playerCount===1&&index<levels.length-1&&state.shots>0&&!state.moving&&!state.won&&
+  return !daily&&playerCount===1&&index<levels.length-1&&state.shots>0&&!state.moving&&!state.won&&
     !saved[index]&&!skipped.has(index)&&rewards?.canOffer();
 }
 async function skipHole(){
@@ -153,7 +170,7 @@ async function skipHole(){
   if(!earned){pauseScreen('Ad unavailable. Your ball is still in place.');return;}
   skipped.add(index);
   try{localStorage.setItem(SKIP_KEY,JSON.stringify([...skipped]));}catch{}
-  await loadRoom(index+1,true);
+  await loadRoom(index+1,{fromSkip:true});
 }
 function pauseScreen(message=''){
   const offer=canSkip()?'<button id="skip" class="primary">Watch ad to skip this hole</button>':'';
@@ -162,7 +179,19 @@ function pauseScreen(message=''){
   $('resume').onclick=resume;$('room-menu').onclick=roomMenu;$('new-game').onclick=title;
   setIcon('pause','Play');$('pause').setAttribute('aria-label','Resume game');$('pause').title='Resume game';
 }
+let dailyTimer;
+function refreshDailyButton(){
+  clearTimeout(dailyTimer);
+  if(mode!=='title'||!$('daily'))return;
+  const now=new Date(),today=dailyChallenge(now),best=dailyScores[today.day];
+  $('daily').innerHTML=icon('CalendarDays')+'Daily Challenge<span>'+ (best?icon('Trophy')+'Best '+best:today.label)+'</span>';
+  const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+  dailyTimer=setTimeout(refreshDailyButton,midnight-now+100);
+}
 function title(){
+  if(daily){
+    daily=null;index=0;state=createState(levels[0]);particles=[];
+  }
   show('<span class="menu-emblem">'+icon('FlagTriangleRight')+'</span><span class="eyebrow">A LITTLE GOLF GETAWAY</span><h2>Pocket Putt</h2><div class="player-options" role="group" aria-label="Number of players"><button id="solo" aria-pressed="'+(playerCount===1)+'">'+icon('UserRound')+'Solo</button><button id="duo" aria-pressed="'+(playerCount===2)+'">'+icon('UsersRound')+'2 players</button></div><p class="mode-label">'+(playerCount===2?'Pass & play · Same device':levels.length+' holes · 3 courses')+'</p><button id="primary" class="primary">Tee off '+icon('ArrowRight')+'</button><button id="course-menu" class="text-button">'+icon('Grid2X2')+'Explore courses</button>','title');
   const select=n=>{playerCount=n;title();};
   $('solo').onclick=()=>select(1);$('duo').onclick=()=>select(2);
@@ -171,6 +200,14 @@ function title(){
   const next=playerCount===1&&unfinished>0?unfinished:0;
   if(next>0)$('primary').innerHTML='Continue: hole '+(next+1)+' '+icon('ArrowRight');
   $('primary').onclick=()=>{matchScores={};loadRoom(next);};
+  if(playerCount===1){
+    $('primary').insertAdjacentHTML('afterend','<button id="daily"></button>');
+    refreshDailyButton();
+    $('daily').onclick=()=>{
+      const challenge=dailyChallenge();
+      loadRoom(challenge.index,{challenge});
+    };
+  }
   $('course-menu').onclick=roomMenu;
   document.querySelectorAll('button').forEach(b=>b.disabled=!ready);
 }
@@ -198,16 +235,17 @@ function roomMenu(){
   renderGroup(levels[index].themeIndex);
 }
 function scoreName(){
-  const d=state.shots-levels[index].par;
+  const d=state.shots-currentLevel().par;
   return state.shots===1?'Hole in one!':d<=-2?'Eagle!':d===-1?'Birdie!':d===0?'Par.':d===1?'Bogey.':'In the cup.';
 }
 function finish(){
   if(playerCount===1){
-    if(skipped.delete(index))try{localStorage.setItem(SKIP_KEY,JSON.stringify([...skipped]));}catch{}
-    previousBest=saved[index]??null;
+    if(!daily&&skipped.delete(index))try{localStorage.setItem(SKIP_KEY,JSON.stringify([...skipped]));}catch{}
+    previousBest=bestScore()??null;
     newBest=previousBest!==null&&state.shots<previousBest;
-    if(!saved[index]||state.shots<saved[index])saved[index]=state.shots;
-    try{localStorage.setItem(SAVE_KEY,JSON.stringify(saved));}catch{}
+    const scores=daily?dailyScores:saved;
+    scores[daily?daily.day:index]=Math.min(previousBest??Infinity,state.shots);
+    try{localStorage.setItem(daily?DAILY_KEY:SAVE_KEY,JSON.stringify(scores));}catch{}
   } else if(player===0) firstScore=state.shots;
   else matchScores[index]=[firstScore,state.shots];
   burst();tone(900,.24);hud();resultScreen();
@@ -220,13 +258,15 @@ function resultScreen(){
   }
   const last=index===levels.length-1;
   const outcome=playerCount===1?scoreName():firstScore===state.shots?'A tie!':firstScore<state.shots?'Player 1 wins!':'Player 2 wins!';
-  const summary=playerCount===1?state.shots+' strokes · Par '+levels[index].par+' · Best '+saved[index]:'Player 1: '+firstScore+' · Player 2: '+state.shots;
+  const summary=playerCount===1?state.shots+(state.shots===1?' stroke':' strokes')+' · Par '+currentLevel().par+' · Best '+bestScore():'Player 1: '+firstScore+' · Player 2: '+state.shots;
   const record=newBest?'<p class="record-result">'+icon('Trophy')+' New best! '+(previousBest-state.shots)+' fewer '+(previousBest-state.shots===1?'stroke':'strokes')+'</p>':'';
-  show('<span class="menu-emblem victory">'+icon('Trophy')+'</span><span class="eyebrow">HOLE '+(index+1)+' COMPLETE</span><h2>'+outcome+'</h2>'+record+'<p class="result-summary">'+summary+'</p><button id="next" class="primary">'+(last?'Scorecard':'Next hole')+icon('ArrowRight')+'</button><button id="again" class="text-button">'+icon('RotateCcw')+'Replay hole</button>','win');
-  $('next').onclick=()=>last?roomMenu():loadRoom(index+1);
-  $('again').onclick=()=>loadRoom(index);
+  const heading=daily?'DAILY COMPLETE · '+daily.label.toUpperCase():'HOLE '+(index+1)+' COMPLETE';
+  const nextLabel=daily?'Main menu':last?'Scorecard':'Next hole';
+  show('<span class="menu-emblem victory">'+icon('Trophy')+'</span><span class="eyebrow">'+heading+'</span><h2>'+outcome+'</h2>'+record+'<p class="result-summary">'+summary+'</p><button id="next" class="primary">'+nextLabel+icon('ArrowRight')+'</button><button id="again" class="text-button">'+icon('RotateCcw')+'Replay hole</button>','win');
+  $('next').onclick=()=>daily?title():last?roomMenu():loadRoom(index+1);
+  $('again').onclick=restartHole;
 }
-$('retry').onclick=()=>{if(mode==='play'||mode==='pause')loadRoom(index);};
+$('retry').onclick=()=>{if(mode==='play'||mode==='pause')restartHole();};
 $('rooms').onclick=roomMenu;
 $('pause').onclick=()=>mode==='pause'?resume():pause();
 $('sound').onclick=()=>{
@@ -236,13 +276,13 @@ $('sound').onclick=()=>{
   $('sound').setAttribute('aria-pressed',String(sound));
   if(sound)tone(660);else audio?.suspend().catch(()=>{});
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else refreshDailyButton();});
 window.addEventListener('blur',()=>pause());
 window.addEventListener('keydown',e=>{
   if(ad)return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)||(e.key===' '&&mode==='play'))e.preventDefault();
   if(e.key==='Escape'){if(aim){aim=null;hud();}else if(mode==='pause')resume();else pause();}
-  if(e.key.toLowerCase()==='r'&&mode==='play')loadRoom(index);
+  if(e.key.toLowerCase()==='r'&&mode==='play')restartHole();
 });
 window.addEventListener('wheel',e=>{
   if(ad)return;
@@ -280,7 +320,7 @@ class Course extends Phaser.Scene {
       const r=canvas.parentElement.getBoundingClientRect();
       if(r.width>0&&r.height>0){
         cancel();this.scale.resize(Math.floor(r.width),Math.floor(r.height));
-        view=courseView(levels[index],this.scale.width,this.scale.height);
+        view=courseView(currentLevel(),this.scale.width,this.scale.height);
         this.g.setPosition(view.x,view.y).setScale(view.scale);
         this.terrain.setPosition(view.x,view.y).setScale(view.scale);
         this.waterTime=-1000;
@@ -293,11 +333,12 @@ class Course extends Phaser.Scene {
     loadingFinished();title();
   }
   update(time,delta){
+    const level=currentLevel();
     const dt=Math.min(delta/1000,.05);
     if(mode==='play'&&!ad){
       accumulator+=dt;
       while(accumulator>=1/120){
-        const events=step(state,levels[index]);accumulator-=1/120;
+        const events=step(state,level);accumulator-=1/120;
         for(const e of events){
           if(e==='bounce'||e==='bumper')tone(190,.035);
           if(e==='fall'){tone(100,.18);spray(state.splash,0x8feaff);}
@@ -310,7 +351,7 @@ class Course extends Phaser.Scene {
     }
     for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
     particles=particles.filter(p=>p.life>0);
-    view=courseView(levels[index],this.scale.width,this.scale.height);
+    view=courseView(level,this.scale.width,this.scale.height);
     const cue=$('gesture');
     cue.hidden=reduced||mode!=='play'||index!==0||state.shots>0||!!saved[0]||!!aim||ad;
     if(!cue.hidden){
@@ -320,13 +361,13 @@ class Course extends Phaser.Scene {
     }
     this.g.setPosition(view.x,view.y).setScale(view.scale);
     this.terrain.setPosition(view.x,view.y).setScale(view.scale);
-    if(this.drawnLevel!==index){drawTerrain(this.terrain,levels[index]);this.drawnLevel=index;this.trail=[];this.waterTime=-1000;}
+    if(this.drawnLevel!==level){drawTerrain(this.terrain,level);this.drawnLevel=level;this.trail=[];this.waterTime=-1000;}
     if(this.waterTime<0||(!reduced&&time-this.waterTime>100)){
-      drawWater(this.water,this.scale.width,this.scale.height,themes[levels[index].themeIndex],time,reduced);this.waterTime=time;
+      drawWater(this.water,this.scale.width,this.scale.height,themes[level.themeIndex],time,reduced);this.waterTime=time;
     }
     if(state.moving&&mode==='play'&&!ad){this.trail.push({x:state.x,y:state.y});if(this.trail.length>9)this.trail.shift();}
     else this.trail=[];
-    drawCourse(this.g,levels[index],state,aim,particles,time,reduced,player,this.trail);
+    drawCourse(this.g,level,index,state,aim,particles,time,reduced,player,this.trail);
   }
 }
 setIcon('sound','VolumeX');setIcon('pause','Pause');setIcon('retry','RotateCcw');

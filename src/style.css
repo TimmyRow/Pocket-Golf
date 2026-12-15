@@ -44,6 +44,15 @@ header{display:flex;justify-content:space-between;align-items:center;padding:12p
 .record-result svg{color:#9b6b0d;flex:none;width:18px;height:18px}
 .primary{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:46px;background:var(--accent);color:#fff;font-weight:800;border-radius:6px;margin-top:12px;box-shadow:0 3px 0 #782c2820}
 .primary:hover{filter:brightness(1.06)}
+#daily{display:flex;align-items:center;gap:9px;width:100%;min-height:46px;margin-top:10px;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--soft);font-size:14px;font-weight:750}
+#daily:hover{border-color:var(--ink)}
+#daily span{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:12px;font-weight:700}
+#daily span svg{width:16px;height:16px;color:#94630b}
+@media(max-width:350px){#daily{font-size:12px;padding:5px 8px;gap:6px}#daily span{font-size:11px}}
+@media(max-height:380px),(min-width:601px) and (max-height:650px) and (orientation:portrait){
+  .card:has(#daily) .mode-label{display:none}
+  #daily{margin-top:7px;min-height:44px}
+}
 .secondary{min-height:42px;padding:8px 12px;background:var(--soft);border-radius:6px;margin:12px 4px 0;font-size:13px;font-weight:700}
 .text-button{display:flex;align-items:center;justify-content:center;gap:8px;background:none;min-height:38px;margin:8px auto 0;padding:5px 8px;font-size:12px;font-weight:700;color:var(--muted)}
 .text-button:hover{color:var(--ink)}.text-button svg{width:16px;height:16px}

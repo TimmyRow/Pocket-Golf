@@ -53,14 +53,14 @@ export function step(s,l,dt=1/120){
  if(Math.hypot(s.vx,s.vy)<13){s.vx=s.vy=0;s.moving=false;events.push('rest');}
  return events;
 }
-export function predict(s,l,dx,dy){
+export function predict(s,l,dx,dy,steps=180){
  const clone={...s,origin:[...s.origin]};shoot(clone,dx,dy);
  const points=[];
- for(let i=0;i<180&&clone.moving;i++){
+ for(let i=0;i<steps&&clone.moving;i++){
    const events=step(clone,l);
    if(clone.fallen){points.push([clone.splash.x,clone.splash.y,'water']);break;}
    if(events.includes('sand')){points.push([clone.x,clone.y,'sand']);break;}
-   if(i%5===0)points.push([clone.x,clone.y]);
+   if(i%5===0||i===steps-1)points.push([clone.x,clone.y]);
  }
  return points;
 }

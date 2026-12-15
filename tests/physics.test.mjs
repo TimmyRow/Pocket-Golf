@@ -2,8 +2,20 @@ import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {levels} from '../src/levels.js';
+import {dailyChallenge} from '../src/daily.js';
 import {createState,shoot,step,predict,pullVector,sliderAt,R,BOUNDS} from '../src/physics.js';
-import {courseView} from '../src/render.js';
+import {aimGuideSteps,courseView} from '../src/render.js';
+test('the same putt gets a shorter guide on every hole, including course transitions',()=>{
+  const level=levels[0],state=createState(level);
+  const guides=levels.map((_,index)=>predict(state,level,0,-105,aimGuideSteps(index)));
+  assert.deepEqual(guides[0],predict(state,level,0,-105).slice(0,19));
+  const visible=points=>points.filter(([,y])=>state.y-y>R).length;
+  assert.equal(visible(guides[0]),18);
+  assert.equal(visible(guides.at(-1)),3);
+  for(let i=1;i<guides.length;i++){
+    assert.ok(guides[i].at(-1)[1]>guides[i-1].at(-1)[1], 'hole '+(i+1));
+  }
+});
 test('36 unique holes preserve the original 18 saved-score identities',()=>{
   assert.equal(levels.length,36);
   assert.equal(new Set(levels.map(l=>l.name)).size,36);
@@ -53,7 +65,32 @@ test('moving walls travel, rebound, and cannot push or hit a resting ball',()=>{
 });
 function segment(a,b,l){const d=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let t=0;t<=d;t+=3){const f=d?t/d:0;if(!clear(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,l))return false;}return clear(...b,l);}
 function route(start,goal,l){const nodes=[start,goal];for(let y=60;y<=590;y+=20)for(let x=60;x<=540;x+=20)if(clear(x,y,l))nodes.push([x,y]);const distances=nodes.map(()=>Infinity),previous=nodes.map(()=>-1),open=new Set(nodes.map((_,i)=>i));distances[0]=0;while(open.size){let n=-1;for(const i of open)if(n<0||distances[i]<distances[n])n=i;if(n<0||!Number.isFinite(distances[n]))break;open.delete(n);if(n===1){const path=[];for(let p=1;p!==0;p=previous[p])path.unshift(nodes[p]);return path;}for(const j of open){const d=Math.hypot(nodes[j][0]-nodes[n][0],nodes[j][1]-nodes[n][1]);if(d>100&&j!==1&&n!==0)continue;if(distances[n]+d<distances[j]&&segment(nodes[n],nodes[j],l)){distances[j]=distances[n]+d;previous[j]=n;}}}throw new Error(l.name+': no route to '+goal);}
-test('all 36 golf holes can be completed with actual physics',()=>{for(const l of levels){const s=createState(l);for(const target of [l.goal]){const path=route([s.x,s.y],target,l);for(const point of path){const dx=point[0]-s.x,dy=point[1]-s.y,d=Math.hypot(dx,dy);if(d<5)continue;const drag=Math.exp(-1.55/120),speed=d*(1-drag)*120/drag+13;shoot(s,dx/d*speed/4.4,dy/d*speed/4.4);settle(s,l);assert.equal(s.fallen,false,l.name+' fell');}}assert.equal(s.won,true,l.name+' must be completable');}});
+function proveSolvable(l){
+  const s=createState(l);
+  for(const point of route([s.x,s.y],l.goal,l)){
+    const dx=point[0]-s.x,dy=point[1]-s.y,d=Math.hypot(dx,dy);
+    if(d<5)continue;
+    const drag=Math.exp(-1.55/120),speed=d*(1-drag)*120/drag+13;
+    shoot(s,dx/d*speed/4.4,dy/d*speed/4.4);
+    settle(s,l);
+    assert.equal(s.fallen,false,l.name+' fell');
+  }
+  assert.equal(s.won,true,l.name+' must be completable');
+}
+test('all 36 golf holes can be completed with actual physics',()=>levels.forEach(proveSolvable));
+test('daily holes change at local midnight and all 144 setups are playable',()=>{
+  const originals=JSON.stringify(levels),seen=new Set(),rotation=new Set();
+  for(let i=0;i<144;i++){
+    const daily=dailyChallenge(new Date(2026,10,1+i));
+    assert.deepEqual(daily,dailyChallenge(new Date(2026,10,1+i,23,59)));
+    if(i<36)rotation.add(daily.index);
+    seen.add(JSON.stringify(daily.level));
+    proveSolvable(daily.level);
+  }
+  assert.equal(rotation.size,36);
+  assert.equal(seen.size,144);
+  assert.equal(JSON.stringify(levels),originals);
+});
 test('pull-back gesture launches opposite the pointer and supports off-center grabs',()=>{assert.deepEqual(pullVector({x:100,y:200},{x:120,y:260}),{dx:-20,dy:-60});});
 test('tiny putts do not count and sunk balls cannot be struck again',()=>{const s=createState(levels[0]);assert.equal(shoot(s,0,4),false);assert.equal(s.shots,0);s.won=true;assert.equal(shoot(s,50,20),false);});
 

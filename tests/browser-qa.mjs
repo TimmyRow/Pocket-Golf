@@ -1,6 +1,7 @@
 import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {dailyChallenge} from '../src/daily.js';
 await fs.mkdir('qa',{recursive:true});
 const report=[];
 async function check(name,fn){if(process.env.QA_FILTER&&!name.includes(process.env.QA_FILTER))return;try{await fn();report.push({name,result:'PASS'});console.log('PASS',name);}catch(e){report.push({name,result:'FAIL',error:e.stack});console.log('FAIL',name,e.message);}}
@@ -17,11 +18,49 @@ async function flick(page,dx,dy,touch=false,engine=chromium){
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();
  }else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(ex,ey,{steps:5});await page.mouse.up();}
 }
-async function sinkFirst(page,touch=false,engine=chromium){
- const s=await read(page),dx=264-s.puck.x,dy=181-s.puck.y,d=Math.hypot(dx,dy),drag=Math.exp(-1.55/120);
+async function sinkFirst(page,touch=false,engine=chromium,goal=[264,181]){
+ const s=await read(page),dx=goal[0]-s.puck.x,dy=goal[1]-s.puck.y,d=Math.hypot(dx,dy),drag=Math.exp(-1.55/120);
  const power=(d*(1-drag)*120/drag+13)/4.4;
  await flick(page,dx/d*power,dy/d*power,touch,engine);
 }
+
+await check('daily challenge: restart, touch, best, reload, rollover and separate campaign',async()=>{
+  const {browser,page}=await setup();
+  try{
+    const date=new Date(2026,11,21,12),today=dailyChallenge(date);
+    assert.equal(today.index,0);
+    await page.clock.setFixedTime(date);
+    await page.reload();
+    await page.locator('#daily:enabled').tap();
+    await page.locator('#retry').tap();
+    assert.equal(await page.locator('#dailyLabel').isVisible(),true);
+    assert.equal(await page.locator('#progress').innerText(),'Dec 21');
+    assert.equal((await read(page)).puck.x,today.level.start[0]);
+    await sinkFirst(page,true,chromium,today.level.goal);
+    await page.locator('#again').waitFor({timeout:5000});
+    assert.match(await page.locator('.eyebrow').innerText(),/DAILY COMPLETE/);
+    await page.locator('#again').tap();
+    assert.equal(await page.locator('#progress').innerText(),'Dec 21 · Done');
+    assert.equal(await page.locator('#best').innerText(),'1');
+    await flick(page,10,0,true);
+    await page.waitForFunction(()=>!testTools.get_bankshot_room.execute({}).moving);
+    await page.clock.setFixedTime(new Date(2026,11,22,12));
+    await sinkFirst(page,true,chromium,today.level.goal);
+    await page.locator('#next').waitFor({timeout:5000});
+    assert.match(await page.locator('.result-summary').innerText(),/2 strokes.*Best 1/);
+    await page.locator('#next').tap();
+    assert.match(await page.locator('#daily').innerText(),/Dec 22/);
+    assert.match(await page.locator('#progress').innerText(),/^0 \/ 36/);
+    await page.clock.setFixedTime(date);
+    await page.reload();
+    await page.locator('#daily:enabled').waitFor();
+    assert.match(await page.locator('#daily').innerText(),/Best 1/);
+    await page.locator('#primary').tap();
+    assert.equal((await read(page)).puck.x,264);
+    assert.equal(await page.locator('#best').innerText(),'—');
+    assert.deepEqual(page.errors,[]);
+  }finally{await browser.close();}
+});
 
 for(const [name,engine,viewport] of [['desktop-chromium',chromium,{width:1440,height:900}],['phone-chromium',chromium,{width:390,height:844}],['small-phone-webkit',webkit,{width:375,height:667}],['phone-landscape',chromium,{width:844,height:390}],['ipad-portrait-webkit',webkit,{width:768,height:1024}],['ipad-landscape-webkit',webkit,{width:1024,height:768}]])await check(name+' layout, touch shot, pause and screenshot',async()=>{const {browser,page}=await setup(engine,viewport);try{await page.screenshot({path:`qa/${name}-menu.png`});const layout=await page.evaluate(()=>{const b=document.querySelector('#board').getBoundingClientRect(),c=document.querySelector('.card').getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect();return {right:b.right,bottom:Math.max(b.bottom,f.bottom),cardBottom:c.bottom,boardBottom:b.bottom,w:innerWidth,h:innerHeight};});assert.ok(layout.right<=layout.w+1,JSON.stringify(layout));assert.ok(layout.bottom<=layout.h+1,JSON.stringify(layout));assert.ok(layout.cardBottom<=layout.boardBottom+2,'Menu exceeds table: '+JSON.stringify(layout));await page.locator('#primary').tap();await sinkFirst(page,true,engine);await page.waitForFunction(()=>testTools.get_bankshot_room.execute({}).shots===1);await page.locator('#pause').tap();let a=await read(page);assert.equal(a.mode,'pause');await page.waitForTimeout(180);assert.deepEqual((await read(page)).puck,a.puck);await page.locator('#resume').tap();await page.waitForFunction(()=>testTools.get_bankshot_room.execute({}).mode==='win');assert.equal(await page.locator('#sparks').count(),0);await page.screenshot({path:`qa/${name}-win.png`});await page.locator('#next').tap();await page.screenshot({path:`qa/${name}-table.png`});assert.equal((await read(page)).room,2);assert.deepEqual(page.errors,[]);}finally{await browser.close();}});
 await check('progress survives reload, best score retained, all 36 records and corrupt/blocked storage',async()=>{const {browser,page}=await setup();try{await page.locator('#primary').click();await sinkFirst(page);await page.waitForFunction(()=>testTools.get_bankshot_room.execute({}).mode==='win');assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('pocket-putt-golf-v1'))[0]),1);await page.reload();await page.locator('#primary:enabled').waitFor();assert.match(await page.locator('#progress').innerText(),/^1 \/ 36/);await page.locator('#rooms').click();assert.match(await page.locator('[data-room="0"]').getAttribute('aria-label'),/best 1 strokes/);await page.locator('[data-room="0"]').click();await flick(page,10,0);await page.waitForFunction(()=>!testTools.get_bankshot_room.execute({}).moving);const s=await read(page);await sinkFirst(page);await page.waitForFunction(()=>testTools.get_bankshot_room.execute({}).mode==='win');assert.equal((await read(page)).shots,2);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('pocket-putt-golf-v1'))[0]),1);await page.evaluate(()=>localStorage.setItem('pocket-putt-golf-v1',JSON.stringify(Object.fromEntries(Array.from({length:36},(_,i)=>[i,i+1])))));await page.reload();await page.locator('#primary:enabled').waitFor();assert.match(await page.locator('#progress').innerText(),/^36 \/ 36/);for(const bad of ['{oops','[]','{"0":-2,"1":"bad","2":2,"99":1}']){await page.evaluate(b=>localStorage.setItem('pocket-putt-golf-v1',b),bad);await page.reload();await page.locator('#primary:enabled').waitFor();assert.match(await page.locator('#progress').innerText(),bad.includes('99')?/^1 \/ 36/:/^0 \/ 36/);}await page.addInitScript(()=>{Storage.prototype.getItem=()=>{throw new Error('storage blocked')};Storage.prototype.setItem=()=>{throw new Error('storage blocked')};});await page.reload();await page.locator('#primary:enabled').waitFor();await page.locator('#primary').click();await sinkFirst(page);await page.waitForFunction(()=>testTools.get_bankshot_room.execute({}).mode==='win');assert.deepEqual(page.errors,[]);}finally{await browser.close();}});
